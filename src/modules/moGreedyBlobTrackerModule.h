@@ -25,6 +25,8 @@
 #include "cv.h"
 
 class moGreedyBlobTrackerModule : public moAbstractBlobTrackerModule {
+public:
+	moGreedyBlobTrackerModule();
 protected:
 	virtual void trackBlobs();
 	virtual double calcWeight(moDataGenericContainer* old_blob,
