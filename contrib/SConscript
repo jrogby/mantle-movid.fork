@@ -2,78 +2,141 @@ import sys, os, subprocess
 
 
 ##########################################################
-#configure scons env with contrib needed to compile movid
+# Configure scons env with contrib needed to compile movid
+# NOTE: Only macOS on Apple Silicon M3+ is supported
+# Uses modern external dependencies from Homebrew
 ##########################################################
 
-#this env holds build config for movid ###################
-# TARGET_ARCH is used only on windows, but must be x86 here
-# no effect other OS, according to scons doc see:
-# http://www.scons.org/doc/production/HTML/scons-user.html
-env = Environment(TARGET_ARCH='x86')
+# Ensure Homebrew paths are available
+os.environ['PATH'] = '/opt/homebrew/bin:/usr/local/bin:' + os.environ.get('PATH', '')
 
+# This env holds build config for movid
+# Pass the updated PATH to the environment
+env = Environment(ENV={'PATH': os.environ['PATH']})
 
-#add include paths and libraries #########################
+# Add include paths for custom/bundled libraries only
 env.Append(
-   CPPPATH = ['contrib',
-              'contrib/cJSON',
-		        'contrib/libevent-1.4.13-stable',
-		        'contrib/WOscLib-00.09',
-		        'contrib/ptypes-2.1.1/include',
-              'contrib/XgetOpt',
-              'contrib/bitmap_munkres'],
-
-   LIBS = ['event', 'ptypes', 'wosclib', 'fidtrack'],
+   CPPPATH = [
+       'contrib',
+       'contrib/bitmap_munkres',
+       'contrib/libfidtrack',
+       'contrib/WOscLib-00.09',
+       'contrib/ptypes-2.1.1/include',  # Keep ptypes for now (threading/mutex)
+   ],
+   LIBPATH = ['contrib/lib']
 )
 
+# Add system dependencies via pkg-config (Homebrew)
+print('Configuring external dependencies...')
 
-## add additional libevent include directories for win32
-if sys.platform == 'win32':
-   env.Append( CPPPATH = [
-      'contrib/libevent-1.4.13-stable/compat',
-      'contrib/libevent-1.4.13-stable/WIN32-Code'
-   ],
-   LIBPATH = ['contrib/.msvc/lib']
-   )
-else:
-	env.Append(LIBPATH = ['contrib/lib'])
+# libevent (event notification)
+try:
+    ret = subprocess.call(['pkg-config', '--exists', 'libevent'],
+                         stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    if ret == 0:
+        print('  Found libevent via pkg-config')
+        env.ParseConfig('pkg-config --cflags --libs libevent')
+    else:
+        print('  Warning: libevent not found, using Homebrew path')
+        env.Append(
+            CPPPATH=['/opt/homebrew/include'],
+            LIBPATH=['/opt/homebrew/lib'],
+            LIBS=['event']
+        )
+except:
+    print('  Warning: pkg-config failed for libevent, using Homebrew path')
+    env.Append(
+        CPPPATH=['/opt/homebrew/include'],
+        LIBPATH=['/opt/homebrew/lib'],
+        LIBS=['event']
+    )
 
+# cJSON (lightweight JSON parser)
+try:
+    ret = subprocess.call(['pkg-config', '--exists', 'libcjson'],
+                         stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    if ret == 0:
+        print('  Found cJSON via pkg-config')
+        env.ParseConfig('pkg-config --cflags --libs libcjson')
+    else:
+        print('  Warning: cJSON not found via pkg-config, using Homebrew path')
+        env.Append(LIBS=['cjson'])
+except:
+    print('  Warning: pkg-config failed for cJSON, using Homebrew path')
+    env.Append(LIBS=['cjson'])
+
+# Add custom libraries from contrib
+env.Append(LIBS=['wosclib', 'fidtrack', 'ptypes'])
 
 
 ##########################################################
-# Building of things in contrib
-#  using extenral build tools:
-#  * windows build controlled by vc++ solution in .msvc
-#  * other systems, build by make using  Makefile
+# Building custom/bundled contrib libraries
+# libfidtrack, WOscLib, and ptypes (not available via Homebrew)
 ##########################################################
 
-# function to perform external build of dependencies #####
+# Function to build custom contrib libraries
 def build_contrib():
-   if sys.platform == 'win32':
-      cmd = 'build.bat /t:build /m:4 /p:Configuration=Release'
-      subprocess.call(cmd.split(), cwd='.msvc', shell=True)
-   else:
-      subprocess.call('make')
+    print('Building custom contrib libraries...')
 
-# function to perform external clean of dependencies #####
+    # Create lib directory
+    if not os.path.exists('contrib/lib'):
+        os.makedirs('contrib/lib')
+
+    # Build libfidtrack
+    print('  Building libfidtrack...')
+    ret = subprocess.call(['make'], cwd='contrib/libfidtrack')
+    if ret != 0:
+        print('    Warning: Failed to build libfidtrack')
+    else:
+        # Copy to lib directory
+        if os.path.exists('contrib/libfidtrack/libfidtrack.a'):
+            subprocess.call(['cp', 'contrib/libfidtrack/libfidtrack.a', 'contrib/lib/'])
+
+    # Build WOscLib
+    print('  Building WOscLib...')
+    wosclib_path = 'contrib/WOscLib-00.09'
+    if not os.path.exists(f'{wosclib_path}/config.status'):
+        subprocess.call(['sh', './configure'], cwd=wosclib_path)
+    ret = subprocess.call(['make'], cwd=wosclib_path)
+    if ret != 0:
+        print('    Warning: Failed to build WOscLib')
+    else:
+        # Copy to lib directory
+        if os.path.exists(f'{wosclib_path}/libwosclib.a'):
+            subprocess.call(['cp', f'{wosclib_path}/libwosclib.a', 'contrib/lib/'])
+
+    # Build ptypes
+    print('  Building ptypes...')
+    ret = subprocess.call(['make'], cwd='contrib/ptypes-2.1.1')
+    if ret != 0:
+        print('    Warning: Failed to build ptypes')
+    else:
+        # Copy to lib directory
+        if os.path.exists('contrib/ptypes-2.1.1/lib/libptypes.a'):
+            subprocess.call(['cp', 'contrib/ptypes-2.1.1/lib/libptypes.a', 'contrib/lib/'])# Function to clean custom contrib libraries
 def clean_contrib():
-   if sys.platform == 'win32':
-      cmd = 'build.bat /t:clean /p:Configuration=Release'
-      subprocess.call(cmd.split(), cwd='.msvc', shell=True)
-   else:
-      subprocess.call(['make', 'clean'])
+    print('Cleaning custom contrib libraries...')
+    subprocess.call(['make', 'clean'], cwd='contrib/libfidtrack')
+    subprocess.call(['make', 'clean'], cwd='contrib/WOscLib-00.09')
+    subprocess.call(['make', 'clean'], cwd='contrib/ptypes-2.1.1')
+    if os.path.exists('contrib/lib'):
+        import shutil
+        shutil.rmtree('contrib/lib')
 
 ##########################################################
-#build or clean contrib based on command line flags ######
+# Build or clean contrib based on command line flags
 if GetOption('clean-contrib'):
    clean_contrib()
 if not GetOption('clean'):
-   if not os.path.exists('lib'): # not needed if lib already there
+   if not os.path.exists('contrib/lib'): # not needed if lib already there
       build_contrib()
 
 
-
-
 ##########################################################
-#all done...return the configured env to SConstruct
+# All done...return the configured env to SConstruct
 ##########################################################
 Return('env')
+
+

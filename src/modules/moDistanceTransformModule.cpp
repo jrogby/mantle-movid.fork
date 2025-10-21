@@ -21,8 +21,7 @@
 #include <assert.h>
 #include "moDistanceTransformModule.h"
 #include "../moLog.h"
-#include "cv.h"
-#include <highgui.h>
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(DistanceTransform, "native", "Assign each pixel a color representing pixel's distance to the closest contour.");
 
@@ -44,29 +43,29 @@ moDistanceTransformModule::~moDistanceTransformModule() {
 }
 
 void moDistanceTransformModule::allocateBuffers() {
-	IplImage* src = static_cast<IplImage*>(this->input->getData());
+	cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
 	if ( src == NULL )
 		return;
-	// Formats required by cvDistTransform:
+	// Formats required by cv::distanceTransform:
 	// Converted version of the input img
-	this->converted = cvCreateImage(cvGetSize(src), IPL_DEPTH_8U, 1);
+	this->converted = new cv::Mat(src->size(), CV_8UC1);
 	// The img that will contain the actual distances
-	this->dist = cvCreateImage(cvGetSize(src), IPL_DEPTH_32F, 1);
-	this->output_buffer = cvCreateImage(cvGetSize(src), IPL_DEPTH_8U, 1);
+	this->dist = new cv::Mat(src->size(), CV_32FC1);
+	this->output_buffer = new cv::Mat(src->size(), CV_8UC1);
 	LOG(MO_DEBUG, "allocated output buffer for DistanceTransform module.");
 }
 
 int moDistanceTransformModule::toCvType(const std::string &metric) {
 	if ( metric == "L2" )
-		return CV_DIST_L2;
+		return cv::DIST_L2;
 	if ( metric == "L1" )
-		return CV_DIST_L1;
+		return cv::DIST_L1;
 	if ( metric == "L12" )
-		return CV_DIST_L12;
+		return cv::DIST_L12;
 	if ( metric == "Fair" )
-		return CV_DIST_FAIR;
+		return cv::DIST_FAIR;
 	if ( metric == "Welsch" )
-		return CV_DIST_WELSCH;
+		return cv::DIST_WELSCH;
 
 	this->setError("Unsupported distance metric");
 	return 0;
@@ -78,23 +77,27 @@ int moDistanceTransformModule::toCvMaskSize(const std::string &mask_size) {
 	if ( mask_size == "5" )
 		return 5;
 	if ( mask_size == "Precise" )
-		return CV_DIST_MASK_PRECISE;
+		return cv::DIST_MASK_PRECISE;
 
 	this->setError("Unsupported mask size for distance transform");
 	return 0;
 }
 
-void moDistanceTransformModule::applyFilter(IplImage *src) {
-	cvConvertImage(src, this->converted);
+void moDistanceTransformModule::applyFilter(cv::Mat &image) {
+	// Convert to grayscale if needed
+	if (image.channels() == 3)
+		cv::cvtColor(image, *this->converted, cv::COLOR_BGR2GRAY);
+	else
+		image.copyTo(*this->converted);
 
-	cvDistTransform(
-			 this->converted,
-			 this->dist,
+	cv::distanceTransform(
+			 *this->converted,
+			 *this->dist,
 			 this->toCvType(this->property("metric").asString()),
 			 this->toCvMaskSize(this->property("mask_size").asString())
 			 );
 	// In order to actually see something in the output, we have to scale the
 	// result for visibility.
-	cvConvertScale(this->dist, this->output_buffer,
+	this->dist->convertTo(*this->output_buffer, CV_8U,
 				   this->property("scale").asInteger(), 0);
 }

@@ -19,7 +19,7 @@
 #include <assert.h>
 #include "moSmoothModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(Smooth, "native", "Smooth an image with one of several filters");
 
@@ -38,6 +38,8 @@ moSmoothModule::moSmoothModule() : moImageFilterModule8() {
 moSmoothModule::~moSmoothModule() {
 }
 
+// Obsolete with OpenCV 4.x - filter type now handled in applyFilter()
+/*
 int moSmoothModule::toCvType(const std::string &filter) {
 	if ( filter == "median" )
 		return CV_MEDIAN;
@@ -52,13 +54,21 @@ int moSmoothModule::toCvType(const std::string &filter) {
 	this->setError("Unsupported filter type");
 	return 0;
 }
+*/
 
-void moSmoothModule::applyFilter(IplImage *src) {
-	cvSmooth(
-		src,
-		this->output_buffer,
-		this->toCvType(this->property("filter").asString()),
-		this->property("size").asInteger()*2+1 //make sure its odd
-	);
+void moSmoothModule::applyFilter(cv::Mat &image) {
+	int size = this->property("size").asInteger()*2+1; //make sure its odd
+	std::string filter = this->property("filter").asString();
+
+	if (filter == "median") {
+		cv::medianBlur(image, *this->output_buffer, size);
+	} else if (filter == "gaussian") {
+		cv::GaussianBlur(image, *this->output_buffer, cv::Size(size, size), 0);
+	} else if (filter == "blur" || filter == "blur_no_scale") {
+		cv::blur(image, *this->output_buffer, cv::Size(size, size));
+	} else {
+		LOGM(MO_ERROR, "Unsupported filter type: " << filter);
+		this->setError("Unsupported filter type");
+	}
 }
 

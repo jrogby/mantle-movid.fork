@@ -27,13 +27,13 @@ public:
 	virtual ~moDistanceTransformModule();
 
 protected:
-	void applyFilter(IplImage*);
+	void applyFilter(cv::Mat &image);
 	void allocateBuffers();
 	int toCvType(const std::string&);
 	int toCvMaskSize(const std::string&);
 	int width, height;
-	IplImage* converted;
-	IplImage* dist;
+	cv::Mat* converted;
+	cv::Mat* dist;
 
 	MODULE_INTERNALS();
 };

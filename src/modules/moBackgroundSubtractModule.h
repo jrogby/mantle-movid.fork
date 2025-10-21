@@ -29,9 +29,9 @@ public:
 protected:
 	bool recapture;
 	bool toggle;
-	IplImage* bg_buffer;
+	cv::Mat* bg_buffer;
 	
-	void applyFilter(IplImage *);
+	void applyFilter(cv::Mat &image);
 	void allocateBuffers();
 	void stop();
 

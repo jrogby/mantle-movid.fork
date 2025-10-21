@@ -34,7 +34,7 @@ protected:
 	moDataGenericList fiducials;
 	moDataStream *output_data;
 	
-	void applyFilter(IplImage*);
+	void applyFilter(cv::Mat &image);
 	void allocateBuffers();
 	void clearFiducials();
 

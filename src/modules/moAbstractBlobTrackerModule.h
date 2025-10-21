@@ -22,7 +22,7 @@
 #include "../moModule.h"
 #include "../moDataStream.h"
 #include "../moDataGenericContainer.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 // Needed for thread-safe increment of the static ID if we have more than
 // one tracker.
 

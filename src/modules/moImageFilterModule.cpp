@@ -27,40 +27,40 @@ moImageFilterModule::moImageFilterModule() :
 	moModule(MO_MODULE_OUTPUT|MO_MODULE_INPUT)
 {
 	this->input = NULL;
-	this->output = new moDataStream("IplImage");
+	this->output = new moDataStream("cv::Mat");
 	this->output_dispatcher = this->output;
 	this->output_buffer = NULL;
 
 	// declare input/output
 	this->declareInput(0, &this->input, new moDataStreamInfo(
-			"image", "IplImage", "Input image stream"));
+			"image", "cv::Mat", "Input image stream"));
 	this->declareOutput(0, &this->output,  new moDataStreamInfo(
-			"image", "IplImage", "Output image stream"));
+			"image", "cv::Mat", "Output image stream"));
 }
 
 moImageFilterModule::~moImageFilterModule() {
 	delete this->output;
 	if ( this->output_buffer != NULL )
-		cvReleaseImage(&this->output_buffer);
+		delete this->output_buffer;
 }
 
 void moImageFilterModule::stop() {
 	moModule::stop();
 	if ( this->output_buffer != NULL ) {
-		cvReleaseImage(&this->output_buffer);
+		delete this->output_buffer;
 		this->output_buffer = NULL;
 	}
 }
 
 void moImageFilterModule::notifyData(moDataStream *input) {
-	// ensure that input data is IplImage
+	// ensure that input data is cv::Mat
 	assert( input != NULL );
 	assert( input == this->input );
-	assert( input->getFormat() == "IplImage" || input->getFormat() == "IplImage8" );
+	assert( input->getFormat() == "cv::Mat" );
 
-	IplImage* src = static_cast<IplImage*>(this->input->getData());
+	cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
 
-	// FIXME  also do if size, nChannels or depth has changed
+	// Reallocate if needed (size or type changed)
 	if ( this->needBufferAllocation() ) {
 		input->lock();
 		this->allocateBuffers();
@@ -75,17 +75,17 @@ bool moImageFilterModule::needBufferAllocation() {
 }
 
 void moImageFilterModule::allocateBuffers() {
-	IplImage* src = static_cast<IplImage*>(this->input->getData());
-	if ( src == NULL )
+	cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
+	if ( src == NULL || src->empty() )
 		return;
 	LOGM(MO_DEBUG, "Allocating output buffer for image filter");
 	if ( this->output_buffer != NULL )
-		cvReleaseImage(&this->output_buffer);
-	this->output_buffer = cvCreateImage(cvGetSize(src), src->depth, src->nChannels);
+		delete this->output_buffer;
+	this->output_buffer = new cv::Mat(src->size(), src->type());
 }
 
 void moImageFilterModule::update() {
-	IplImage *dup = NULL;
+	cv::Mat src_copy;
 
 	if ( this->input == NULL )
 		return;
@@ -95,14 +95,17 @@ void moImageFilterModule::update() {
 	// don't pass data to filter if source is NULL
 	if ( this->input->getData() != NULL ) {
 		// duplicate the image, and release as fast as we can the input lock.
-		dup = cvCloneImage(static_cast<IplImage *>(this->input->getData()));
+		cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
+		src_copy = src->clone();
 		this->input->unlock();
 
-		// apply the filter
-		this->applyFilter(dup);
+		// apply the filter (modifies src_copy or uses output_buffer)
+		this->applyFilter(src_copy);
 
-		// release the duplicated image
-		cvReleaseImage(&dup);
+		// Copy result to output_buffer if filter modified src_copy
+		if ( this->output_buffer != NULL ) {
+			src_copy.copyTo(*this->output_buffer);
+		}
 
 		// push the new data
 		this->output_dispatcher->push(this->output_buffer);
@@ -113,13 +116,13 @@ void moImageFilterModule::update() {
 }
 
 //
-// ImageFilter that handle IplImage and IplImage8
+// ImageFilter that handle cv::Mat with different channel counts
 //
 moImageFilterModule8::moImageFilterModule8() : moImageFilterModule() {
-	this->output8 = new moDataStream("IplImage8");
-	this->setInputType(0, "IplImage,IplImage8");
+	this->output8 = new moDataStream("cv::Mat");
+	this->setInputType(0, "cv::Mat");
 	this->declareOutput(1, &this->output8,  new moDataStreamInfo(
-			"image8", "IplImage8", "Output image stream (1 channel)"));
+			"image8", "cv::Mat", "Output image stream (1 channel)"));
 }
 
 moImageFilterModule8::~moImageFilterModule8() {
@@ -131,21 +134,21 @@ void moImageFilterModule8::allocateBuffers() {
 	if ( this->output_buffer == NULL )
 		return;
 
-	// if we are using a 8 bits image (1 channel)
+	// if we are using a grayscale image (1 channel)
 	// move the data to another output port
-	if ( this->output_buffer->nChannels == 1 )
+	if ( this->output_buffer->channels() == 1 )
 		this->output_dispatcher = this->output8;
 	else
 		this->output_dispatcher = this->output;
 }
 
 bool moImageFilterModule8::needBufferAllocation() {
-	IplImage* src = static_cast<IplImage*>(this->input->getData());
+	cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
 	if ( moImageFilterModule::needBufferAllocation() )
 		return true;
-	if ( src == NULL )
+	if ( src == NULL || src->empty() )
 		return false;
-	if ( this->output_buffer->nChannels != src->nChannels )
+	if ( this->output_buffer->channels() != src->channels() )
 		return true;
 	return false;
 }

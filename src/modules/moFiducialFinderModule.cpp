@@ -22,7 +22,7 @@
 #include <assert.h>
 #include "moFiducialFinderModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 #include "cvaux.h"
 
 #include "libfidtrack/segment.h"
@@ -51,7 +51,7 @@ moFiducialFinderModule::moFiducialFinderModule() : moImageFilterModule() {
 	this->internal = malloc(sizeof(fiducials_data_t));
 
 	// change input type
-	this->setInputType(0, "IplImage8");
+	this->setInputType(0, "cv::Mat");
 }
 
 moFiducialFinderModule::~moFiducialFinderModule() {
@@ -66,7 +66,7 @@ void moFiducialFinderModule::clearFiducials() {
 
 void moFiducialFinderModule::allocateBuffers() {
 	IplImage* src = (IplImage*)(this->input->getData());
-	this->output_buffer = cvCreateImage(cvGetSize(src), src->depth, 3);	// only one channel
+	this->output_buffer = new cv::Mat(src->size(), CV_MAKETYPE( src.depth(),  3));	// only one channel
 	LOG(MO_DEBUG, "allocated output buffer for FiducialFinder module.");
 
 	// first time, initialize fids
@@ -74,25 +74,25 @@ void moFiducialFinderModule::allocateBuffers() {
 	//initialize_treeidmap_from_file( &treeidmap, tree_config );
 	initialize_treeidmap( &fids->treeidmap );
 
-	fids->dmap = new ShortPoint[src->height*src->width];
-	for ( int y = 0; y < src->height; y++ ) {
-		for ( int x = 0; x < src->width; x++ ) {
-			fids->dmap[y*src->width+x].x = x;
-			fids->dmap[y*src->width+x].y = y;
+	fids->dmap = new ShortPoint[src.rows*src.cols];
+	for ( int y = 0; y < src.rows; y++ ) {
+		for ( int x = 0; x < src.cols; x++ ) {
+			fids->dmap[y*src.cols+x].x = x;
+			fids->dmap[y*src.cols+x].y = y;
 		}
 	}
 
 	initialize_fidtrackerX( &fids->fidtrackerx, &fids->treeidmap, fids->dmap);
-	initialize_segmenter( &fids->segmenter, src->width, src->height, fids->treeidmap.max_adjacencies );
+	initialize_segmenter( &fids->segmenter, src.cols, src.rows, fids->treeidmap.max_adjacencies );
 }
 
-void moFiducialFinderModule::applyFilter(IplImage *src) {
+void moFiducialFinderModule::applyFilter(cv::Mat &image) {
 	fiducials_data_t *fids = static_cast<fiducials_data_t*>(this->internal);
 	moDataGenericContainer *fiducial;
 	FiducialX *fdx;
 	int fid_count, valid_fiducials = 0;
 	bool do_image = this->output->getObserverCount() > 0 ? true : false;
-	CvSize size = cvGetSize(src);
+	CvSize size = src->size();
 
 	CvFont font, font2;
 	cvInitFont(&font, CV_FONT_HERSHEY_DUPLEX, 1.0, 1.0, 0, 2);
@@ -102,7 +102,7 @@ void moFiducialFinderModule::applyFilter(IplImage *src) {
 	assert( fids != NULL );
 	assert( src->imageData != NULL );
 
-	if ( src->nChannels != 1 ) {
+	if ( src.channels() != 1 ) {
 		this->setError("FiducialFinder input image must be a single channel binary image.");
 		this->stop();
 		return;
@@ -116,7 +116,7 @@ void moFiducialFinderModule::applyFilter(IplImage *src) {
 	// libfidtrack
 	step_segmenter(&fids->segmenter, (const unsigned char*)src->imageData);
 	fid_count = find_fiducialsX(fids->fiducials, MAX_FIDUCIALS,
-			&fids->fidtrackerx, &fids->segmenter, src->width, src->height);
+			&fids->fidtrackerx, &fids->segmenter, src.cols, src.rows);
 
 	// prepare to refill fiducials
 	this->clearFiducials();
@@ -138,8 +138,8 @@ void moFiducialFinderModule::applyFilter(IplImage *src) {
 		fiducial->properties["implements"] = new moProperty("fiducial,pos,tracked");
 		fiducial->properties["fiducial_id"] = new moProperty(fdx->id);
 		fiducial->properties["blob_id"] = new moProperty(fdx->id);
-		fiducial->properties["x"] = new moProperty(fdx->x / size.width);
-		fiducial->properties["y"] = new moProperty(fdx->y / size.height);
+		fiducial->properties["x"] = new moProperty(fdx->x / size.cols);
+		fiducial->properties["y"] = new moProperty(fdx->y / size.rows);
 		fiducial->properties["angle"] = new moProperty(fdx->angle);
 		fiducial->properties["leaf_size"] = new moProperty(fdx->leaf_size);
 		fiducial->properties["root_size"] = new moProperty(fdx->root_size);

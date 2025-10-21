@@ -22,7 +22,7 @@
 #include "../moModule.h"
 #include "../moDataStream.h"
 #include "moCameraModule.h"
-#include "highgui.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(Camera, "native", "Fetch camera stream");
 
@@ -31,14 +31,14 @@ moCameraModule::moCameraModule() : moModule(MO_MODULE_OUTPUT) {
 	MODULE_INIT();
 
 	this->camera = NULL;
-	this->stream = new moDataStream("IplImage");
-	this->monochrome = new moDataStream("IplImage8");
+	this->stream = new moDataStream("cv::Mat");
+	this->monochrome = new moDataStream("cv::Mat");
 
 	// declare outputs
 	this->declareOutput(0, &this->stream, new moDataStreamInfo(
-			"camera", "IplImage", "Image stream of the camera"));
+			"camera", "cv::Mat", "Image stream of the camera"));
 	this->declareOutput(1, &this->monochrome, new moDataStreamInfo(
-			"camera", "IplImage8", "Image stream of the camera"));
+			"camera", "cv::Mat", "Image stream of the camera"));
 
 	// declare properties
 	this->properties["index"] = new moProperty(0);
@@ -51,10 +51,14 @@ void moCameraModule::start() {
 	assert( this->camera == NULL );
 	LOGM(MO_TRACE, "start camera");
 
-	this->camera = cvCaptureFromCAM(this->property("index").asInteger());
-	if ( this->camera == NULL ) {
+	this->camera = new cv::VideoCapture(this->property("index").asInteger());
+	if ( this->camera == NULL || !this->camera->isOpened() ) {
 		LOGM(MO_ERROR, "could not load camera: " << this->property("index").asInteger());
 		this->setError("Unable to open camera");
+		if (this->camera != NULL) {
+			delete this->camera;
+			this->camera = NULL;
+		}
 	}
 	moModule::start();
 }
@@ -63,7 +67,8 @@ void moCameraModule::stop() {
 	moModule::stop();
 	if ( this->camera != NULL ) {
 		LOGM(MO_TRACE, "release camera");
-		cvReleaseCapture((CvCapture **)&this->camera);
+		this->camera->release();
+		delete this->camera;
 		this->camera = NULL;
 	}
 }
@@ -72,18 +77,18 @@ void moCameraModule::update() {
 	if ( this->camera != NULL ) {
 		// push a new image on the stream
 		LOGM(MO_TRACE, "push a new image on the stream");
-		IplImage *img = cvQueryFrame(static_cast<CvCapture *>(this->camera));
-        if (img != NULL) {
-            if (img->nChannels == 3)
-                this->stream->push(img);
-            else if (img->nChannels == 1)
-                this->monochrome->push(img);
-            else {
-                std::cout << "CAMERA: Unsupported amount of camera image channels " << img->nChannels << std::endl;
-                assert(0);
-            }
-            this->notifyUpdate();
-        }
+		cv::Mat frame;
+		if (this->camera->read(frame) && !frame.empty()) {
+			if (frame.channels() == 3)
+				this->stream->push(&frame);
+			else if (frame.channels() == 1)
+				this->monochrome->push(&frame);
+			else {
+				std::cout << "CAMERA: Unsupported amount of camera image channels " << frame.channels() << std::endl;
+				assert(0);
+			}
+			this->notifyUpdate();
+		}
 	}
 }
 

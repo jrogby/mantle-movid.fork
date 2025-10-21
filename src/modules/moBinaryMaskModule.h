@@ -20,7 +20,7 @@
 #define MO_COMBINE_H
 
 #include "../moModule.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 class moDataStream;
 
@@ -37,8 +37,8 @@ private:
 	moDataStream *input;
 	moDataStream *mask;
 	moDataStream *output;
-	IplImage *output_buffer;
-	IplImage *split;
+	cv::Mat*output_buffer;
+	cv::Mat*split;
 
 	MODULE_INTERNALS();
 };

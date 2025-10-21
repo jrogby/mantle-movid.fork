@@ -22,7 +22,7 @@
 #include <string>
 #include "../moModule.h"
 
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 class moDataStream;
 
@@ -38,7 +38,7 @@ public:
 
 private:
 	moDataStream *input;
-	IplImage *img;
+	cv::Mat*img;
 	std::string window_name;
 
 	MODULE_INTERNALS();

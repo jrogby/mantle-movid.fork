@@ -18,7 +18,7 @@
 
 #include "moMirrorImageModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(MirrorImage, "native", "Mirror an image. Flip it around x or y axis or both.");
 
@@ -45,10 +45,10 @@ int moMirrorImageModule::toCvType(const std::string &axis) {
 	return 0;
 }
 
-void moMirrorImageModule::applyFilter(IplImage *src) {
-	cvFlip(
-		src,
-		this->output_buffer,
+void moMirrorImageModule::applyFilter(cv::Mat &image) {
+	cv::flip(
+		image,
+		*this->output_buffer,
 		this->toCvType(this->property("mirrorAxis").asString())
 	);
 }

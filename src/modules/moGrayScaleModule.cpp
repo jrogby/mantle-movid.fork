@@ -19,27 +19,29 @@
 #include <assert.h>
 #include "moGrayScaleModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
-MODULE_DECLARE(GrayScale, "native", "Converts input image to a one bit channel image");
+MODULE_DECLARE(GrayScale, "native", "Converts input image to a one channel grayscale image");
 
 moGrayScaleModule::moGrayScaleModule() : moImageFilterModule(){
 	MODULE_INIT();
-	this->setOutputType(0, "IplImage8");
+	this->setOutputType(0, "cv::Mat");
 }
 
 moGrayScaleModule::~moGrayScaleModule() {
 }
 
 void moGrayScaleModule::allocateBuffers() {
-	IplImage* src = static_cast<IplImage*>(this->input->getData());
-	if ( src == NULL )
+	cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
+	if ( src == NULL || src->empty() )
 		return;
-	this->output_buffer = cvCreateImage(cvGetSize(src),src->depth, 1);	//only one channel
+	this->output_buffer = new cv::Mat(src->size(), CV_8UC1);  // Single channel grayscale
 	LOG(MO_DEBUG, "allocated output buffer for GrayScale module.");
 }
 
-void moGrayScaleModule::applyFilter(IplImage *src) {
-	cvCvtColor(src, this->output_buffer, CV_RGB2GRAY);
+void moGrayScaleModule::applyFilter(cv::Mat &image) {
+	if ( !image.empty() && this->output_buffer != NULL ) {
+		cv::cvtColor(image, *this->output_buffer, cv::COLOR_BGR2GRAY);
+	}
 }
 

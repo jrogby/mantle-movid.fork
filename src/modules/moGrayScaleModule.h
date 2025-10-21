@@ -25,9 +25,9 @@ class moGrayScaleModule : public moImageFilterModule{
 public:
 	moGrayScaleModule();
 	virtual ~moGrayScaleModule();
-	
+
 protected:
-	void applyFilter(IplImage *);
+	void applyFilter(cv::Mat &image);
 	void allocateBuffers();
 	MODULE_INTERNALS();
 };

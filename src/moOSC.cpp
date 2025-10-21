@@ -24,7 +24,8 @@
 	#include <ws2ipdef.h>
 	#define ssize_t SSIZE_T
 	#define close(s) shutdown(s, SD_BOTH)
-#else // OTHERS
+#else // POSIX systems (macOS, Linux, etc.)
+	#include <unistd.h>  // for close()
 	#include <errno.h>
 	#include <sys/types.h>
 	#include <sys/socket.h>

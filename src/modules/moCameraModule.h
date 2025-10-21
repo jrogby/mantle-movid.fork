@@ -20,12 +20,13 @@
 #define MO_CAMERA_H
 
 #include "../moModule.h"
+#include "moOpenCVCompat.h"
 
 class moDataStream;
 
 class moCameraModule : public moModule {
 public:
-	moCameraModule(); 
+	moCameraModule();
 	virtual ~moCameraModule();
 
 	virtual void start();
@@ -34,7 +35,7 @@ public:
 	virtual void poll();
 
 private:
-	void *camera;
+	cv::VideoCapture *camera;
 	moDataStream *stream;
 	moDataStream *monochrome;
 

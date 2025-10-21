@@ -19,7 +19,7 @@
 #include <assert.h>
 #include "moDUMMYModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(DUMMY, "native", "DUMMY Description");
 

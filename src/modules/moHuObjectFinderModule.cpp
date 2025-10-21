@@ -73,12 +73,12 @@ moHuObjectFinderModule::moHuObjectFinderModule() : moImageFilterModule() {
 			"data", "blob", "Data stream with blobs"));
 
 	this->mask = NULL;
-	this->output_mask = new moDataStream("IplImage8");
+	this->output_mask = new moDataStream("cv::Mat");
 	this->declareOutput(2, &this->output_mask, new moDataStreamInfo(
-			"data", "IplImage8", "Binary image mask. Found objects are black, else white."));
+			"data", "cv::Mat", "Binary image mask. Found objects are black, else white."));
 
-	this->setInputType(0, "IplImage8");
-	this->setOutputType(0, "IplImage8");
+	this->setInputType(0, "cv::Mat");
+	this->setOutputType(0, "cv::Mat");
 
 	// In order to prevent a clash with FiducialFinder's IDs, you can ask
 	// HuObjectFinder to start counting objects at a certain ID.
@@ -141,7 +141,7 @@ inline float moHuObjectFinderModule::boundingBoxCheck(CvSeq *cont1, CvSeq *cont2
 	// we can distinguish differently sized objects of similar shape.
 	CvBox2D mar1 = cvMinAreaRect2(cont1, this->storage);
 	mar = cvMinAreaRect2(cont2, this->storage);
-	return fabs(mar1.size.width * mar1.size.height - mar.size.width * mar.size.height);
+	return fabs(mar1.size.cols * mar1.size.rows - mar.size.cols * mar.size.rows);
 }
 
 inline int countHolesInContour(CvSeq *contour) {
@@ -253,7 +253,7 @@ inline match moHuObjectFinderModule::findMatchingShape(CvSeq *cont, CvBox2D &mar
 	return m;
 }
 
-void moHuObjectFinderModule::applyFilter(IplImage *src) {
+void moHuObjectFinderModule::applyFilter(cv::Mat &image) {
 	this->clearRecognizedObjects();
 
 	// If this is the first time that applyFilter is called, restore contours from preset.
@@ -282,12 +282,12 @@ void moHuObjectFinderModule::applyFilter(IplImage *src) {
 		this->contours_restored = true;
 	}
 
-	cvCopy(src, this->output_buffer);
+	image.copyTo( this->output_buffer);
 
 	bool draw_mask = this->output_mask->getObserverCount() > 0;
 	if (draw_mask) {
 		if (this->mask == NULL)
-			this->mask = cvCreateImage(cvGetSize(src), src->depth, src->nChannels);
+			this->mask = new cv::Mat(src->size(), CV_MAKETYPE( src.depth(),  src.channels()));
 		cvSet(this->mask, cvScalar(255));
 	}
 
@@ -298,7 +298,7 @@ void moHuObjectFinderModule::applyFilter(IplImage *src) {
 	cvFindContours(this->output_buffer, this->storage, &contours, sizeof(CvContour), CV_RETR_CCOMP);
 	cur_cont = contours;
 
-	CvSize size = cvGetSize(src);
+	CvSize size = src->size();
 	moDataGenericContainer *obj;
 	CvBox2D mar;
 
@@ -306,8 +306,8 @@ void moHuObjectFinderModule::applyFilter(IplImage *src) {
 	CvMoments moments;
 	double cogx, cogy, dx, dy, angle, len, deg;
 	double m00, m10, m01;
-	float w = static_cast<float>(size.width);
-	float h = static_cast<float>(size.height);
+	float w = static_cast<float>(size.cols);
+	float h = static_cast<float>(size.rows);
 	bool possible;
 	match m;
 	std::string implements;

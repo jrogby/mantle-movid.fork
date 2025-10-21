@@ -27,7 +27,7 @@ public:
 	virtual ~moSmoothModule();
 	
 protected:
-	void applyFilter(IplImage *);
+	void applyFilter(cv::Mat &image);
 	int toCvType(const std::string&);
 	int width, height;
 

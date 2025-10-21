@@ -18,7 +18,7 @@
 
 #include "moAmplifyModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(Amplify, "native", "Amplifies input image (for every pixel: p = p^amp, so larger values get larger quicker");
 
@@ -30,7 +30,9 @@ moAmplifyModule::moAmplifyModule() : moImageFilterModule(){
 moAmplifyModule::~moAmplifyModule() {
 }
 
-void moAmplifyModule::applyFilter(IplImage *src) {
-	cvMul(src, src, this->output_buffer, this->property("amplification").asDouble());
+void moAmplifyModule::applyFilter(cv::Mat &image) {
+	// Amplify the image by multiplying with a scalar
+	double amp = this->property("amplification").asDouble();
+	image.convertTo(*this->output_buffer, -1, amp, 0);
 }
 

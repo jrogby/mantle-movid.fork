@@ -19,7 +19,7 @@
 #include <assert.h>
 #include "moEqualizeHistModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(EqualizeHist, "native", "EqualizeHist an image with one of several filters");
 
@@ -33,7 +33,7 @@ moEqualizeHistModule::moEqualizeHistModule() : moImageFilterModule8() {
 moEqualizeHistModule::~moEqualizeHistModule() {
 }
 
-void moEqualizeHistModule::applyFilter(IplImage *src) {
-	cvEqualizeHist(src, this->output_buffer);
+void moEqualizeHistModule::applyFilter(cv::Mat &image) {
+	cv::equalizeHist(image, *this->output_buffer);
 }
 

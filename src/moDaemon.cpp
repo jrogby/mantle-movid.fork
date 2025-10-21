@@ -26,6 +26,8 @@
 #ifdef WIN32
 #include <winsock2.h>
 #include <windows.h>
+#else
+#include <unistd.h>  // for fork(), setsid(), etc. on POSIX systems
 #endif
 
 LOG_DECLARE("Daemon");
@@ -56,7 +58,7 @@ bool moDaemon::detach(std::string pidfilename) {
 			} else {
 				LOG(MO_ERROR, "Cannot write pidfile " << pidfilename);
 			}
-		} 
+		}
 		catch(std::exception x) {
 			LOG(MO_ERROR, "Cannot write pidfile " << pidfilename << ": " << x.what());
 		}

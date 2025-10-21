@@ -18,7 +18,7 @@
 
 #include "moHighpassModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(Highpass, "native", "Highpass filter");
 
@@ -35,12 +35,12 @@ moHighpassModule::moHighpassModule() : moImageFilterModule(){
 moHighpassModule::~moHighpassModule() {
 }
 
-void moHighpassModule::applyFilter(IplImage *src) {
+void moHighpassModule::applyFilter(cv::Mat &image) {
 	int b1 = this->property("size").asInteger()*2+1; //make sure its odd
 	int b2 = this->property("blur").asInteger()*2+1; //make sure its odd
-	cvSmooth(src, this->output_buffer, CV_GAUSSIAN, b1);
-	cvSub(src, this->output_buffer, this->output_buffer);
-	cvSmooth(this->output_buffer, this->output_buffer, CV_GAUSSIAN, b2);
+	cv::GaussianBlur(image, *this->output_buffer, cv::Size(b1, b1), 0);
+	cv::subtract(image, *this->output_buffer, *this->output_buffer);
+	cv::GaussianBlur(*this->output_buffer, *this->output_buffer, cv::Size(b2, b2), 0);
 }
 
 

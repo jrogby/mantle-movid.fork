@@ -22,7 +22,7 @@
 #include "../moModule.h"
 #include "../moDataStream.h"
 #include "moImageModule.h"
-#include "highgui.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(Image, "native", "Use a static image as source");
 
@@ -36,11 +36,11 @@ moImageModule::moImageModule() : moModule(MO_MODULE_OUTPUT) {
 	MODULE_INIT();
 
 	this->image = NULL;
-	this->stream = new moDataStream("IplImage");
+	this->stream = new moDataStream("cv::Mat");
 
 	// declare outputs
 	this->declareOutput(0, &this->stream, new moDataStreamInfo(
-			"image", "IplImage", "Image stream on a static image"));
+			"image", "cv::Mat", "Image stream on a static image"));
 
 	// declare properties
 	this->properties["filename"] = new moProperty("");
@@ -52,11 +52,11 @@ moImageModule::~moImageModule() {
 
 void moImageModule::reloadImage() {
 	if (this->image != NULL) {
-		cvReleaseImage(&(this->image));
+		delete this->image;
 		this->image = NULL;
 	}
-	this->image = cvLoadImage(this->property("filename").asString().c_str());
-	if ( this->image == NULL ) {
+	this->image = new cv::Mat(cv::imread(this->property("filename").asString().c_str()));
+	if ( this->image->empty() ) {
 		LOGM(MO_ERROR, "could not load image: " << this->property("filename").asString());
 		this->setError("unable to load image");
 	}
@@ -77,7 +77,7 @@ void moImageModule::stop() {
 	moModule::stop();
 	if ( this->image != NULL ) {
 		LOGM(MO_TRACE, "release Image");
-		cvReleaseImage(&(this->image));
+		delete this->image;
 		this->image = NULL;
 	}
 }

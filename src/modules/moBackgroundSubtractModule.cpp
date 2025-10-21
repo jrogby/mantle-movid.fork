@@ -19,7 +19,7 @@
 #include <assert.h>
 #include "moBackgroundSubtractModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(BackgroundSubtract, "native",
 	"Subtracts the background from the current input image.\n" \
@@ -45,11 +45,11 @@ void moBackgroundSubtractModule::stop() {
 	moImageFilterModule::stop();
 
 	if ( this->output_buffer != NULL ) {
-		cvReleaseImage(&this->output_buffer);
+		delete this->output_buffer; this->output_buffer = NULL;
 		this->output_buffer = NULL;
 	}
 	if ( this->bg_buffer != NULL ) {
-		cvReleaseImage(&this->bg_buffer);
+		delete this->bg_buffer; this->bg_buffer = NULL;
 		this->bg_buffer = NULL;
 	}
 
@@ -63,30 +63,30 @@ void moBackgroundSubtractModule::allocateBuffers() {
 		return;
 	LOGM(MO_DEBUG, "Allocating background buffer for background substraction");
 	if ( this->bg_buffer != NULL )
-		cvReleaseImage(&this->bg_buffer);
-	this->bg_buffer = cvCreateImage(cvGetSize(this->output_buffer),
-			this->output_buffer->depth, this->output_buffer->nChannels);
+		delete this->bg_buffer; this->bg_buffer = NULL;
+	this->bg_buffer = new cv::Mat(this->output_buffer->size(),
+			this->output_buffer->type());
 }
 
-void moBackgroundSubtractModule::applyFilter(IplImage *src) {
+void moBackgroundSubtractModule::applyFilter(cv::Mat &image) {
 	assert( this->bg_buffer != NULL );
 	assert( this->output_buffer != NULL );
 
 	// check for recapture
 	if (this->property("recapture").asBool()) {
-		cvCopy(src, this->bg_buffer);
+		image.copyTo(*this->bg_buffer);
 		this->property("recapture").set(false);
 		LOGM(MO_TRACE, "recaptured background");
 	} else {
 		if (this->property("absolute").asBool())
 		{
 			// do absolute difference
-			cvAbsDiff(src, this->bg_buffer, this->output_buffer);
+			cv::absdiff(image, *this->bg_buffer, *this->output_buffer);
 		}
 		else
 		{
 			// do subtraction
-			cvSub(src, this->bg_buffer, this->output_buffer);
+			cv::subtract(image, *this->bg_buffer, *this->output_buffer);
 		}
 		// check for next frame to recapture
 		this->property("recapture").set(this->property("toggle").asBool());

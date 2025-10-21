@@ -23,7 +23,7 @@
 #include <math.h>
 #include <fstream>
 #include <iostream>
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 #include "../moDataGenericContainer.h"
 #include "../moLog.h"
 #include "../moUtils.h"
@@ -42,9 +42,9 @@ public:
 	bool contours_restored;
 	
 protected:
-	IplImage* mask;
+	cv::Mat* mask;
 	moDataStream* output_mask;
-	void applyFilter(IplImage *);
+	void applyFilter(cv::Mat &image);
 	void clearRecognizedObjects();
 	void serializeContour(CvSeq*);
 	float boundingBoxCheck(CvSeq *cont1, CvSeq *cont2, CvBox2D &mar);

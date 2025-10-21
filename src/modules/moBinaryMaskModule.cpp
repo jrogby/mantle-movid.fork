@@ -30,33 +30,33 @@ moBinaryMaskModule::moBinaryMaskModule() : moModule(MO_MODULE_INPUT|MO_MODULE_OU
 
 	this->input = NULL;
 	this->mask = NULL;
-	this->output = new moDataStream("IplImage8");
+	this->output = new moDataStream("cv::Mat");
 	this->output_buffer = NULL;
 
 	// declare inputs/output
 	this->declareInput(0, &this->input, new moDataStreamInfo(
-			"image", "IplImage8", "Original image"));
+			"image", "cv::Mat", "Original image"));
 	this->declareInput(1, &this->mask, new moDataStreamInfo(
-			"mask", "IplImage8", "Binary mask image."));
+			"mask", "cv::Mat", "Binary mask image."));
 	this->declareOutput(0, &this->output, new moDataStreamInfo(
-			"masked", "IplImage8", "Result of the masking."));
+			"masked", "cv::Mat", "Result of the masking."));
 }
 
 moBinaryMaskModule::~moBinaryMaskModule() {
 }
 
 void moBinaryMaskModule::notifyData(moDataStream *input) {
-	IplImage* src = static_cast<IplImage*>(input->getData());
-	assert( input->getFormat() == "IplImage8" );
+	cv::Mat* src = static_cast<cv::Mat*>(input->getData());
+	assert( input->getFormat() == "cv::Mat" );
 	if ( src == NULL )
 		return;
 
 	if ( this->output_buffer == NULL ) {
-		this->output_buffer = cvCreateImage(cvGetSize(src), src->depth, src->nChannels);
-		this->split = cvCreateImage(cvGetSize(src), src->depth, 1);
+		this->output_buffer = new cv::Mat(src->size(), src->type());
+		this->split = new cv::Mat(src->size(), CV_MAKETYPE(src->depth(), 1));
 	} else {
-		if ( this->output_buffer->width != src->width ||
-			 this->output_buffer->height != src->height ) {
+		if ( this->output_buffer->cols != src->cols ||
+			 this->output_buffer->rows != src->rows ) {
 			LOG(MO_CRITICAL, "cannot mask images with different sizes");
 		}
 	}
@@ -65,38 +65,33 @@ void moBinaryMaskModule::notifyData(moDataStream *input) {
 }
 
 void moBinaryMaskModule::update() {
-	IplImage *d1 = NULL, *d2 = NULL;
+	cv::Mat d1, d2;
 	if ( this->input == NULL || this->output_buffer == NULL )
 		return;
 
 	this->input->lock();
-	d1 = (IplImage *)this->input->getData();
-	if ( d1 == NULL ) {
+	cv::Mat* src1 = static_cast<cv::Mat*>(this->input->getData());
+	if ( src1 == NULL ) {
 		this->input->unlock();
 		return;
 	}
-	// XXX clone still necessary? see also below
-	d1 = cvCloneImage(d1);
+	d1 = src1->clone();
 	this->input->unlock();
 
 	if ( this->mask == NULL )
 		return;
 	else {
 		this->mask->lock();
-		d2 = (IplImage *)this->mask->getData();
-		if ( d2 == NULL ) {
+		cv::Mat* src2 = static_cast<cv::Mat*>(this->mask->getData());
+		if ( src2 == NULL ) {
 			this->mask->unlock();
-			cvReleaseImage(&d1);
 			return;
 		}
-		d2 = cvCloneImage(d2);
+		d2 = src2->clone();
 		this->mask->unlock();
 
-	cvAnd(d1, d2, this->output_buffer);
+		cv::bitwise_and(d1, d2, *this->output_buffer);
 	}
 
 	this->output->push(this->output_buffer);
-
-	cvReleaseImage(&d1);
-	cvReleaseImage(&d2);
 }

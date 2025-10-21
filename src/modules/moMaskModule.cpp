@@ -19,8 +19,7 @@
 #include <assert.h>
 #include "moMaskModule.h"
 #include "../moLog.h"
-#include "cv.h"
-#include "highgui.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(Mask, "native", "Mask Description");
 
@@ -51,41 +50,42 @@ moMaskModule::moMaskModule() : moImageFilterModule(){
 
 moMaskModule::~moMaskModule() {
 	if (this->mask_buffer != NULL)
-		cvReleaseImage(&(this->mask_buffer));
+		delete this->mask_buffer;
 }
 
-void moMaskModule::applyFilter(IplImage *src) {
+void moMaskModule::applyFilter(cv::Mat &image) {
 	assert( this->output_buffer != NULL );
 
-	if ( src == NULL )
+	if ( image.empty() )
 		return;
 
 	if (this->save_data) {
 		LOGM(MO_INFO, "saving current image as " << this->property("saveas").asString());
-		cvSaveImage(this->property("saveas").asString().c_str(), src);
+		cv::imwrite(this->property("saveas").asString().c_str(), image);
 		this->save_data = false;
 	}
 
 	// do masking
 	if (this->mask_buffer != NULL) {
-		cvAnd(src, this->mask_buffer, this->output_buffer);
+		cv::bitwise_and(image, *this->mask_buffer, *this->output_buffer);
 	} else {
-		cvCopy(src, this->output_buffer);
+		image.copyTo(*this->output_buffer);
 	}
 }
 
 void moMaskModule::reloadMask() {
 	if (this->mask_buffer != NULL) {
-		cvReleaseImage(&(this->mask_buffer));
+		delete this->mask_buffer;
 		this->mask_buffer = NULL;
 	}
 
-	this->mask_buffer = cvLoadImage(this->property("filename").asString().c_str());
-	if ( this->mask_buffer == NULL ) {
+	cv::Mat loaded = cv::imread(this->property("filename").asString().c_str());
+	if ( loaded.empty() ) {
 		LOGM(MO_ERROR, "could not load mask file: " << this->property("filename").asString());
 		this->setError("unable to load mask file");
 	}
 	else {
+		this->mask_buffer = new cv::Mat(loaded);
 		this->notifyUpdate();
 	}
 

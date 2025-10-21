@@ -46,11 +46,10 @@
 #include <map>
 
 // opencv (for cvWaitKey)
-#include "cv.h"
-#include "highgui.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
-// JSON
-#include "cJSON.h"
+// JSON - using system cJSON library
+#include <cjson/cJSON.h>
 
 // Movid
 #include "moLog.h"

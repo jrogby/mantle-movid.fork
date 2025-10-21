@@ -19,7 +19,7 @@
 #ifndef MO_IMAGE_H
 #define MO_IMAGE_H
 
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 #include "../moModule.h"
 
 class moDataStream;
@@ -36,7 +36,7 @@ public:
 	void reloadImage();
 
 private:
-	IplImage *image;
+	cv::Mat*image;
 	moDataStream *stream;
 
 

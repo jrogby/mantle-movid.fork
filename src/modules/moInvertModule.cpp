@@ -18,7 +18,7 @@
 
 #include "moInvertModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(Invert, "native", "Calculate the invert of an image");
 
@@ -29,8 +29,8 @@ moInvertModule::moInvertModule() {
 moInvertModule::~moInvertModule() {
 }
 
-void moInvertModule::applyFilter(IplImage *src) {
-	cvNot(src, this->output_buffer);
+void moInvertModule::applyFilter(cv::Mat &image) {
+	cv::bitwise_not(image, *this->output_buffer);
 }
 
 

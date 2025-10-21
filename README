@@ -3,10 +3,13 @@
 ################################################################################
 
 Movid is an acronym that stands for Modular Open Vision Interaction Daemon.
-Movid a cross-platform and Open Source vision tracking system, designed to be as
-modular as possible. Our current focus is on detection and tracking of humans and
-their interaction with computers as well as any objects they might use to do so.
-We utilize computer vision, but other sensing techniques could be added as well.
+Movid is a modern, high-performance computer vision framework designed to be as
+modular as possible. Our current focus is on real-time ML-powered vision processing
+including face swapping, pose estimation, and object detection, with special
+optimization for Apple Metal on macOS.
+
+We utilize computer vision and ML models with simple pipeline configuration,
+making it easy to create complex vision processing workflows.
 
 For further reference, see: http://www.movid.org
 
@@ -16,9 +19,27 @@ For further reference, see: http://www.movid.org
 # Features
 ################################################################################
 
-* Cross-Platform
-Movid is fully cross-platform. It runs on Windows, Linux, MacOSX and FreeBSD.
-You can share and use the same "pipeline presets" for every platform.
+* Apple Silicon M3+ Exclusive
+Movid runs ONLY on macOS with Apple Silicon M3 or newer chips (M3, M3 Pro, M3 Max,
+M3 Ultra, M4+). Requires macOS 13+ (macOS 14+ recommended). All other platforms
+including Intel Macs, M1/M2 chips, iOS/iPadOS, Windows, and Linux have been
+completely removed to focus exclusively on Metal 3 features and maximum performance.
+
+* ML Model Integration
+Seamlessly integrate ML models into your pipeline with simple text-based
+configuration. Support for face detection, face swapping, pose estimation,
+and more through Core ML (macOS) and ONNX Runtime (cross-platform).
+
+* Simple Pipeline Configuration
+Create complex vision processing pipelines using simple text files. Configure
+ML models, set parameters, and connect modules with easy-to-read syntax.
+Supports both text and JSON formats.
+
+* Metal 3 GPU Acceleration
+Exclusively uses Apple Metal 3 with ray tracing and mesh shaders. Deeply optimized
+for M3+ chips to leverage 16-core Neural Engine, unified memory architecture (8GB
+minimum), MetalPerformanceShaders, and MetalFX upscaling. No fallback implementations
+- pure Metal 3 with hardware ray tracing. Targets 120+ FPS at 1080p on M3 baseline.
 
 * Daemon
 As the acronym suggests, Movid runs as a daemon process. That means you can
@@ -26,18 +47,16 @@ launch it on a headless computer if you want.
 
 * Threading
 With Movid, you have the ability to enable threading for any module you want.
-That means you are finally able to use your Core 2 Duo / Quad Core to its full
-potential. Obviously, you can still use non-threaded mode.
+That means you are finally able to use your multi-core CPU to its full
+potential. Particularly useful for ML inference pipelines.
 
 * Remote API
 Movid has a JSON API to control all its settings and adjust your pipeline remotely
-and on the fly.
+and on the fly. Perfect for real-time parameter tuning of ML models.
 
 * HTML5 Administration
-Movid's web interface makes use of the most recent developments in web
-programming with open standards like HTML5. All that is required is a compatible
-HTML5 web browser. As of today, Firefox 3.6, Safari and Chromium have successfully
-run the web interface.
+Movid's web interface makes use of modern web standards with HTML5. All that is
+required is a compatible HTML5 web browser.
 
 
 

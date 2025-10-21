@@ -16,7 +16,7 @@
  **********************************************************************/
 
 
-#include "highgui.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 #include "moVideoModule.h"
 #include "../moDataStream.h"
@@ -29,11 +29,11 @@ moVideoModule::moVideoModule() : moModule(MO_MODULE_OUTPUT) {
 	MODULE_INIT();
 
 	this->video = NULL;
-	this->stream = new moDataStream("IplImage");
+	this->stream = new moDataStream("cv::Mat");
 
 	// declare outputs
 	this->declareOutput(0, &this->stream, new moDataStreamInfo(
-			"video", "IplImage", "Video image stream"));
+			"video", "cv::Mat", "Video image stream"));
 
 	// declare properties
 	this->properties["filename"] = new moProperty("");
@@ -48,8 +48,14 @@ moVideoModule::~moVideoModule() {
 void moVideoModule::start() {
 	assert( this->video == NULL );
 	LOGM(MO_TRACE, "start video");
-	this->video = cvCaptureFromAVI(this->property("filename").asString().c_str());
-	this->numframes = (int)cvGetCaptureProperty(static_cast<CvCapture *>(this->video), CV_CAP_PROP_FRAME_COUNT);
+	this->video = new cv::VideoCapture(this->property("filename").asString().c_str());
+	if (!this->video->isOpened()) {
+		LOGM(MO_ERROR, "could not load video: " << this->property("filename").asString());
+		delete this->video;
+		this->video = NULL;
+		return;
+	}
+	this->numframes = static_cast<int>(this->video->get(cv::CAP_PROP_FRAME_COUNT));
 	moModule::start();
 }
 
@@ -57,7 +63,8 @@ void moVideoModule::stop() {
 	moModule::stop();
 	if ( this->video != NULL ) {
 		LOGM(MO_TRACE, "release video");
-		cvReleaseCapture((CvCapture **)&this->video);
+		this->video->release();
+		delete this->video;
 		this->video = NULL;
 	}
 }
@@ -65,14 +72,17 @@ void moVideoModule::stop() {
 void moVideoModule::update() {
 	// push a new image on the stream
 	LOGM(MO_TRACE, "push a new image on the stream");
-	this->stream->push(cvQueryFrame(static_cast<CvCapture *>(this->video)));
+	cv::Mat frame;
+	if (this->video->read(frame) && !frame.empty()) {
+		this->stream->push(&frame);
+	}
 
 	if ( this->numframes-- > 0 )
 		return;
 
 	if ( this->property("loop").asBool() ) {
-		cvSetCaptureProperty(static_cast<CvCapture *>(this->video), CV_CAP_PROP_POS_FRAMES, 0);
-		this->numframes = (int)cvGetCaptureProperty(static_cast<CvCapture *>(this->video), CV_CAP_PROP_FRAME_COUNT);
+		this->video->set(cv::CAP_PROP_POS_FRAMES, 0);
+		this->numframes = static_cast<int>(this->video->get(cv::CAP_PROP_FRAME_COUNT));
 	}
 
 }

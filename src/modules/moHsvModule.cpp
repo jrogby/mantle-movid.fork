@@ -19,7 +19,7 @@
 #include <assert.h>
 #include "moHsvModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(Hsv, "native", "Hsv filter (can be used for color tracking)");
 
@@ -47,23 +47,22 @@ moHsvModule::moHsvModule() : moImageFilterModule(){
 	this->properties["vmax"]->setMin(0);
 	this->properties["vmax"]->setMax(255);
 
-	this->setOutputType(0, "IplImage8");
+	this->setOutputType(0, "cv::Mat");
 }
 
 moHsvModule::~moHsvModule() {
 }
 
 void moHsvModule::allocateBuffers() {
-	IplImage* src = static_cast<IplImage*>(this->input->getData());
+	cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
 	if ( src == NULL )
 		return;
-	this->output_buffer = cvCreateImage(cvGetSize(src),src->depth, 1);	//only one channel
+	this->output_buffer = new cv::Mat(src->size(), CV_MAKETYPE(src->depth(), 1));	//only one channel
 	LOG(MO_DEBUG, "allocated output buffer for Hsv module.");
 }
 
-void moHsvModule::applyFilter(IplImage *image) {
-	IplImage *mask = this->output_buffer;
-	IplImage* hsv = cvCloneImage(image);
+void moHsvModule::applyFilter(cv::Mat &image) {
+	cv::Mat hsv;
 	int hmin = this->property("hmin").asInteger(),
 		hmax = this->property("hmax").asInteger(),
 		smin = this->property("smin").asInteger(),
@@ -71,10 +70,8 @@ void moHsvModule::applyFilter(IplImage *image) {
 		vmin = this->property("vmin").asInteger(),
 		vmax = this->property("vmax").asInteger();
 
-	cvCvtColor(image, hsv, CV_BGR2HSV);
-	cvInRangeS(hsv, cvScalar(hmin, smin, vmin), cvScalar(hmax, smax, vmax), mask);
-	cvReleaseImage(&hsv);
-
+	cv::cvtColor(image, hsv, cv::COLOR_BGR2HSV);
+	cv::inRange(hsv, cv::Scalar(hmin, smin, vmin), cv::Scalar(hmax, smax, vmax), *this->output_buffer);
 }
 
 

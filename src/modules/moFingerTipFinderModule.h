@@ -34,11 +34,11 @@ protected:
 	moDataGenericList fingertips;
 
 	moDataStream *output_data;
-	void applyFilter(IplImage*);
+	void applyFilter(cv::Mat &image);
 	void clearFingertips();
 
-	bool searchFingerTips(IplImage *, CvSeq *);
-	bool searchPalmCenter(IplImage *, CvSeq *);
+	bool searchFingerTips(cv::Mat*, CvSeq *);
+	bool searchPalmCenter(cv::Mat*, CvSeq *);
 
 	CvMemStorage *storage;
 

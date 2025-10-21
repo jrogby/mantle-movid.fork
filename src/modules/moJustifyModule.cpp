@@ -21,7 +21,7 @@
 #include "../moModule.h"
 #include "../moDataGenericContainer.h"
 #include "../moDataStream.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 #include "moJustifyModule.h"
 
 MODULE_DECLARE(Justify, "native", "Justify the x/y data: (X/Y) = ((ma,mb)/(mc,md)) * (x/y) + (dx/dy)");

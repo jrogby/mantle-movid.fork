@@ -20,30 +20,30 @@
 #define MO_IMAGE_FILTER_MODULE_H
 
 #include <string>
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 #include "../moModule.h"
 #include "../moDataStream.h"
 
 class moImageFilterModule : public moModule {
-	
-public:	
+
+public:
 	moImageFilterModule();
 	virtual ~moImageFilterModule();
 
 	virtual void notifyData(moDataStream *source);
 	virtual void update();
 	virtual void stop();
-	
+
 protected:
 	moDataStream* input;
 	moDataStream* output;
 	moDataStream* output_dispatcher;
-	IplImage* output_buffer;
-	
-	virtual void applyFilter(IplImage *)=0;
+	cv::Mat* output_buffer;
+
+	virtual void applyFilter(cv::Mat &image)=0;
 	virtual void allocateBuffers();
 	virtual bool needBufferAllocation();
-	
+
 	bool need_update;
 };
 

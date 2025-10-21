@@ -19,8 +19,7 @@
 #include <sstream>
 #include <assert.h>
 
-#include "cv.h"
-#include "highgui.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 #include "moImageDisplayModule.h"
 #include "../moDataStream.h"
@@ -49,29 +48,29 @@ moImageDisplayModule::moImageDisplayModule() : moModule(MO_MODULE_INPUT) {
 
 moImageDisplayModule::~moImageDisplayModule(){
 	if ( this->img != NULL )
-		cvReleaseImage(&this->img);
+		delete this->img; this->img = NULL;
 }
 
 void moImageDisplayModule::stop() {
 	moModule::stop();
-	cvDestroyWindow(this->property("name").asString().c_str());
+	cv::destroyWindow(this->property("name").asString().c_str());
 }
 
 void moImageDisplayModule::notifyData(moDataStream *input) {
 	// ensure that input data is IfiImage
 	assert( input != NULL );
 	assert( input == this->input );
-	assert( input->getFormat() == "IplImage" || input->getFormat() == "IplImage8" );
+	assert( input->getFormat() == "cv::Mat" || input->getFormat() == "cv::Mat" );
 
 
 	// out input have been updated !
 	this->input->lock();
 	if ( this->img != NULL ) {
-		cvReleaseImage(&this->img);
+		delete this->img; this->img = NULL;
 		this->img = NULL;
 	}
 	if ( this->input->getData() != NULL )
-		this->img = cvCloneImage(static_cast<IplImage*>(this->input->getData()));
+		this->img = new cv::Mat(static_cast<cv::Mat*>(this->input->getData())->clone());
 	this->input->unlock();
 
 	this->notifyUpdate();
@@ -79,7 +78,8 @@ void moImageDisplayModule::notifyData(moDataStream *input) {
 
 void moImageDisplayModule::update() {
 	this->input->lock();
-	cvShowImage(this->property("name").asString().c_str(), this->img);
+	if (this->img != NULL && !this->img->empty())
+		cv::imshow(this->property("name").asString().c_str(), *this->img);
 	this->input->unlock();
 }
 

@@ -23,7 +23,7 @@
 #include "../moDataStream.h"
 #include "../moDataGenericContainer.h"
 #include "../moModule.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 class moCalibrationModule : public moModule {
 public:
@@ -31,10 +31,10 @@ public:
 	virtual ~moCalibrationModule();
 	virtual void guiFeedback(const std::string& type, double x, double y);
 	virtual void guiBuild();
-	
+
 	void notifyData(moDataStream *stream);
 	void update();
-	
+
 	void start();
 	void stop();
 	void buildScreenPoints();
@@ -42,7 +42,7 @@ public:
 	void calibrate();
 	bool calibrated;
 	void notifyTriangulate();
-	
+
 private:
 	moDataStream *input;
 	moDataStream *output;
@@ -55,13 +55,11 @@ private:
 	int current_duration;
 	moPoint *current_touch;
 	std::vector<moPoint> surfacePoints;
-//	std::map<CvSubdiv2DPoint*, moPoint> delaunayToSurface;
-	std::map<CvSubdiv2DPoint*, moPoint> delaunayToScreen;
-	CvRect rect;
-	CvMemStorage* storage;
-	CvSubdiv2D* subdiv;
+	std::map<int, moPoint> delaunayToScreen; // Changed from CvSubdiv2DPoint* to vertex ID
+	cv::Rect rect;
+	cv::Subdiv2D* subdiv; // Modern OpenCV C++ API
 	void transformPoints();
-	
+
 	MODULE_INTERNALS();
 };
 

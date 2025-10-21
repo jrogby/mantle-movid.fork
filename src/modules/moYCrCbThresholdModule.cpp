@@ -19,7 +19,7 @@
 #include <assert.h>
 #include "moYCrCbThresholdModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(YCrCbThreshold, "native", "YCrCbThreshold filter (can be used for color tracking)");
 
@@ -47,21 +47,21 @@ moYCrCbThresholdModule::moYCrCbThresholdModule() : moImageFilterModule(){
 	this->properties["Cb_max"]->setMin(0);
 	this->properties["Cb_max"]->setMax(255);
 
-	this->setOutputType(0, "IplImage8");
+	this->setOutputType(0, "cv::Mat");
 }
 
 moYCrCbThresholdModule::~moYCrCbThresholdModule() {
 }
 
 void moYCrCbThresholdModule::allocateBuffers() {
-	IplImage* src = static_cast<IplImage*>(this->input->getData());
+	cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
 	if ( src == NULL )
 		return;
-	this->output_buffer = cvCreateImage(cvGetSize(src),src->depth, 1);	//only one channel
+	this->output_buffer = new cv::Mat(src->size(), CV_MAKETYPE(src->depth(), 1));	//only one channel
 }
 
-void moYCrCbThresholdModule::applyFilter(IplImage *image) {
-	IplImage* ycrcb = cvCloneImage(image);
+void moYCrCbThresholdModule::applyFilter(cv::Mat &image) {
+	cv::Mat ycrcb;
 	int ymin = this->property("Y_min").asInteger(),
 		ymax = this->property("Y_max").asInteger(),
 		crmin = this->property("Cr_min").asInteger(),
@@ -69,9 +69,8 @@ void moYCrCbThresholdModule::applyFilter(IplImage *image) {
 		cbmin = this->property("Cb_min").asInteger(),
 		cbmax = this->property("Cb_max").asInteger();
 
-	cvCvtColor(image, ycrcb, CV_BGR2YCrCb);
-	cvInRangeS(ycrcb, cvScalar(ymin, crmin, cbmin),
-			   cvScalar(ymax, crmax, cbmax), this->output_buffer);
-	cvReleaseImage(&ycrcb);
+	cv::cvtColor(image, ycrcb, cv::COLOR_BGR2YCrCb);
+	cv::inRange(ycrcb, cv::Scalar(ymin, crmin, cbmin),
+			   cv::Scalar(ymax, crmax, cbmax), *this->output_buffer);
 }
 

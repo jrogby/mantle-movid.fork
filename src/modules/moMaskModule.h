@@ -31,9 +31,9 @@ public:
 	bool save_data;
 	
 protected:
-	IplImage* mask_buffer;
+	cv::Mat* mask_buffer;
 
-	void applyFilter(IplImage *);
+	void applyFilter(cv::Mat &image);
 
 	MODULE_INTERNALS();
 };

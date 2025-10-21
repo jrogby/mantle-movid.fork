@@ -18,7 +18,7 @@
 
 #include "moRoiModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(Roi, "native", "Roi filter");
 
@@ -37,7 +37,7 @@ moRoiModule::moRoiModule() : moImageFilterModule(){
 moRoiModule::~moRoiModule() {
 }
 
-void moRoiModule::applyFilter(IplImage *src) {
+void moRoiModule::applyFilter(cv::Mat &image) {
 	int left	= this->property("left").asInteger(),
 		top		= this->property("top").asInteger(),
 		width	= this->property("width").asInteger(),
@@ -45,24 +45,27 @@ void moRoiModule::applyFilter(IplImage *src) {
 
 	if ( left < 0 )
 		left = 0;
-	if ( left > src->width )
-		left = src->width;
+	if ( left > image.cols )
+		left = image.cols;
 	if ( top < 0 )
 		top = 0;
-	if ( top > src->height )
-		top = src->height;
+	if ( top > image.rows )
+		top = image.rows;
 	if ( width < 0 )
 		width = 0;
-	if ( (left + width) > src->width )
-		width = src->width - left;
+	if ( (left + width) > image.cols )
+		width = image.cols - left;
 	if ( height < 0 )
 		height = 0;
-	if ( (top + height) > src->height )
-		height = src->height - top;
+	if ( (top + height) > image.rows )
+		height = image.rows - top;
 
-	cvSetImageROI(src, cvRect(left, top, width, height));
-	cvSetImageROI(this->output_buffer, cvRect(left, top, width, height));
-	cvCopy(src, this->output_buffer, NULL);
+	// Extract ROI from source image
+	cv::Rect roi(left, top, width, height);
+	cv::Mat roi_mat = image(roi);
+
+	// Copy to output buffer (assuming it's already allocated with correct size)
+	roi_mat.copyTo(*this->output_buffer);
 }
 
 

@@ -27,7 +27,7 @@ public:
 	virtual ~moHighpassModule();
 	
 protected:
-	void applyFilter(IplImage *);
+	void applyFilter(cv::Mat &image);
 	int size;
 	MODULE_INTERNALS();
 };

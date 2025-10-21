@@ -20,7 +20,7 @@
 #include <assert.h>
 #include "moPeakFinderModule.h"
 #include "../moLog.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(PeakFinder, "native", "PeakFinder Description");
 
@@ -53,20 +53,18 @@ bool _in(std::vector<int> &vec, int e) {
 	return false;
 }
 
-void moPeakFinderModule::findRange(IplImage *src) {
+void moPeakFinderModule::findRange(cv::Mat* src) {
 	// Find all pixels whose value is between min_value and max_value
 	// and consider it a peak.
-	int step = src->widthStep;
-	int height = src->height;
-	int width = src->width;
+	int height = src->rows;
+	int width = src->cols;
 	double min = this->property("min_value").asDouble();
 	double max = this->property("max_value").asDouble();
 	double cur_val;
-	char *data = src->imageData;
 
 	for (int i = 0; i < width; i++) {
 		for (int j = 0; j < height; j++) {
-			cur_val = ((int) data[j * step + i]);
+			cur_val = static_cast<double>(src->at<uchar>(j, i));
 			if ((min < cur_val) && (cur_val < max)) {
 				doubleToPoint p;
 				p.first = cur_val;
@@ -90,34 +88,34 @@ void moPeakFinderModule::findMaxima() {
 
 void moPeakFinderModule::drawPeaks() {
 	// Draw the peaks that we've found so we can see if it makes sense
-	cvSet(this->output_buffer, cvScalar(0, 0, 0));
+	*this->output_buffer = cv::Scalar(0, 0, 0);
 	int radius = 5;
 	for (unsigned int i = 0; i < this->peaks.size(); i++) {
 		// Coordinate system is flipped
-		CvPoint p1 = cvPoint(cvRound(this->peaks[i].second.x-radius),
-							cvRound(this->peaks[i].second.y-radius));
-		CvPoint p2 = cvPoint(cvRound(this->peaks[i].second.x+radius),
-							cvRound(this->peaks[i].second.y+radius));
-		cvRectangle(this->output_buffer, p1, p2, CV_RGB(255, 255, 255));
+		cv::Point p1(cvRound(this->peaks[i].second.x-radius),
+					 cvRound(this->peaks[i].second.y-radius));
+		cv::Point p2(cvRound(this->peaks[i].second.x+radius),
+					 cvRound(this->peaks[i].second.y+radius));
+		cv::rectangle(*this->output_buffer, p1, p2, cv::Scalar(255, 255, 255));
 	}
 }
 
-void moPeakFinderModule::applyFilter(IplImage *src) {
+void moPeakFinderModule::applyFilter(cv::Mat &image) {
 	this->peaks.clear();
 
-	this->findRange(src);
+	this->findRange(&image);
 	this->findMaxima();
 	this->drawPeaks();
 
 	// Push the peaks as blobs
 //	doubleToPoint peak;
-//	CvSize size = cvGetSize(src);
+//	CvSize size = src->size();
 //	for (unsigned int i = 0; i < this->peaks.size(); i++) {
 //		peak = peaks[i];
 //		moDataGenericContainer *blob = new moDataGenericContainer();
 //		blob->properties["type"] = new moProperty("blob");
-//		blob->properties["x"] = new moProperty(peak.second.x / size.width);
-//		blob->properties["y"] = new moProperty(peak.second.y / size.height);
+//		blob->properties["x"] = new moProperty(peak.second.x / size.cols);
+//		blob->properties["y"] = new moProperty(peak.second.y / size.rows);
 //		// We interpret the peak's value as its dimensions
 //		blob->properties["w"] = new moProperty(peak.first);
 //		blob->properties["h"] = new moProperty(peak.first);

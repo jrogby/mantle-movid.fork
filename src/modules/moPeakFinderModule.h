@@ -33,11 +33,11 @@ protected:
 	std::vector<doubleToPoint> peaks;
 	moDataGenericList *blobs;
 	moDataStream *output_data;
-	void findRange(IplImage*);
+	void findRange(cv::Mat* src);
 	void removeDuplicates();
 	void findMaxima();
 	void drawPeaks();
-	void applyFilter(IplImage*);
+	void applyFilter(cv::Mat &image);
 
 	MODULE_INTERNALS();
 };

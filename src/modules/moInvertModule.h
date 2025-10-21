@@ -28,7 +28,7 @@ public:
 	virtual ~moInvertModule();
 
 protected:
-	void applyFilter(IplImage *);
+	void applyFilter(cv::Mat &image);
 
 	MODULE_INTERNALS();
 };

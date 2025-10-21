@@ -2,6 +2,7 @@
 #define MO_VIDEO_MODULE_H
 
 #include "../moModule.h"
+#include "moOpenCVCompat.h"
 
 class moVideoModule : public moModule {
 public:
@@ -16,7 +17,7 @@ public:
 private:
 	moDataStream *stream;
 	int numframes;
-	void *video;
+	cv::VideoCapture *video;
 
 	MODULE_INTERNALS();
 };

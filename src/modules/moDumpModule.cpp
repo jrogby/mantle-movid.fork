@@ -21,7 +21,7 @@
 #include "../moDataGenericContainer.h"
 #include "../moLog.h"
 #include "../moModule.h"
-#include "cv.h"
+#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
 
 MODULE_DECLARE(Dump, "native", "Dump all data informations in console");
 
@@ -39,11 +39,11 @@ void moDumpModule::update() {
 
 void moDumpModule::notifyData(moDataStream *stream) {
 	LOG(MO_INFO, "stream<" << stream << ">, type=" << stream->getFormat() << ", observers=" << stream->getObserverCount());
-	if ( stream->getFormat() == "IplImage" ) {
-		IplImage *img = static_cast<IplImage *>(stream->getData());
-		LOG(MO_INFO, " `- Image size=" << img->width << "x" << img->height \
-			<< ", channels=" << img->nChannels \
-			<< ", depth=" << img->depth);
+	if ( stream->getFormat() == "cv::Mat" ) {
+		cv::Mat *img = static_cast<cv::Mat *>(stream->getData());
+		LOG(MO_INFO, " `- Image size=" << img->cols << "x" << img->rows \
+			<< ", channels=" << img->channels() \
+			<< ", depth=" << img->depth());
 		return;
 	}
 

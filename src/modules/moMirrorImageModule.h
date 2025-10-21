@@ -28,7 +28,7 @@ public:
 	
 protected:
 	int toCvType(const std::string &axis);
-	void applyFilter(IplImage *);
+	void applyFilter(cv::Mat &image);
 	int width, height;
 	
 	MODULE_INTERNALS();

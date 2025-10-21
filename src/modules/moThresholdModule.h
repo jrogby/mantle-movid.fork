@@ -27,7 +27,7 @@ public:
 	virtual ~moThresholdModule();
 	
 protected:
-	void applyFilter(IplImage *);
+	void applyFilter(cv::Mat &image);
 	void stop();
 	int getCvType(const std::string &filter);
 	int getCvAdaptativeType(const std::string &filter);
